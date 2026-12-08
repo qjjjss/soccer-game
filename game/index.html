@@ -54,7 +54,7 @@
     <div class="veil" id="menu">
       <h2>⚽ 绿茵对决</h2>
       <p>蓝队（你）vs 红队（AI） · 5v5 · 比赛 2 分钟<br>
-      WASD / 方向键移动 · J 传球 · 空格射门 · P 暂停 · R 重开<br>
+      WASD / 方向键移动 · Shift 冲刺 · J 传球 · 空格射门 · P 暂停 · R 重开<br>
       系统自动切换离球最近的蓝队球员 · 时间到即终场</p>
       <button class="btn" id="startBtn">▶ 开始比赛</button>
     </div>
@@ -77,6 +77,7 @@
     <button id="btnRestart">重新开始</button>
     <button id="btnPass">传球 (J)</button>
     <button id="btnShoot">射门 (空格)</button>
+    <button id="btnSprint">冲刺 (Shift)</button>
     <button data-dir="up">▲</button><button data-dir="down">▼</button>
     <button data-dir="left">◀</button><button data-dir="right">▶</button>
   </div>
@@ -107,6 +108,7 @@ let goalTimer = 0, lastTs = 0;
 let particles = [];
 const keys = {};
 let heldDir = null;           // 鼠标方向按钮
+let heldSprint = false;       // 鼠标冲刺按钮
 
 const ball = { x: W/2, y: H/2, vx: 0, vy: 0, r: 9, owner: null };
 
@@ -250,7 +252,7 @@ function step(dt) {
   if (keys['s'] || keys['arrowdown']) iy += 1;
   if (heldDir === 'left') ix -= 1; if (heldDir === 'right') ix += 1;
   if (heldDir === 'up') iy -= 1; if (heldDir === 'down') iy += 1;
-  if (ix || iy) { const d = Math.hypot(ix, iy); active.x += ix/d * active.speed * dt; active.y += iy/d * active.speed * dt; }
+  if (ix || iy) { const d = Math.hypot(ix, iy); const sprint = (keys['shift'] || heldSprint) ? 1.38 : 1; active.x += ix/d * active.speed * sprint * dt; active.y += iy/d * active.speed * sprint * dt; }
 
   for (const p of all) if (p !== active) aiStep(p, dt);
   for (const p of all) clampPitch(p, p.role === 'GK');
@@ -371,6 +373,9 @@ $('btnStart').addEventListener('click', startMatch);
 $('btnRestart').addEventListener('click', startMatch);
 $('btnPause').addEventListener('click', togglePause);
 $('btnShoot').addEventListener('click', () => { if (mode === 'play') shoot(active); });
+$('btnSprint').addEventListener('pointerdown', () => { heldSprint = true; });
+$('btnSprint').addEventListener('pointerup', () => { heldSprint = false; });
+$('btnSprint').addEventListener('pointerleave', () => { heldSprint = false; });
 $('btnPass').addEventListener('click', () => { if (mode === 'play') passBall(active); });
 for (const b of document.querySelectorAll('[data-dir]')) {
   b.addEventListener('pointerdown', () => { heldDir = b.dataset.dir; });
