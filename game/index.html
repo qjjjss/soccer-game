@@ -32,6 +32,17 @@
   .bar button { background:#17452a; color:#eef7f0; border:1px solid #2b5a3a; border-radius:8px; padding:7px 14px; cursor:pointer; font-size:14px; }
   .bar button:hover { background:#1f5c36; }
   .keys { text-align:center; color:#9fc7a8; font-size:12px; margin-top:8px; }
+  .statsrow { display:flex; gap:10px; justify-content:center; margin-top:10px; flex-wrap:wrap; }
+  .stat { background:#10341f; border:1px solid #2b5a3a; border-radius:9px; padding:6px 14px; font-size:13px; color:#cfe8d4; }
+  .stat b { color:#ffd94d; font-size:15px; }
+  .opts { display:flex; flex-direction:column; gap:8px; align-items:center; }
+  .optrow { display:flex; gap:6px; align-items:center; font-size:14px; color:#cfe8d4; }
+  .optrow .lab { color:#9fc7a8; margin-right:2px; }
+  .opt { background:#17452a; color:#eef7f0; border:1px solid #2b5a3a; border-radius:999px; padding:5px 13px; cursor:pointer; font-size:13px; }
+  .opt.on { background:#ffd94d; color:#123; font-weight:800; border-color:#ffd94d; }
+  .fstats { display:grid; grid-template-columns:auto auto auto; gap:5px 18px; font-size:15px; color:#d7ecd9; background:rgba(10,36,23,.65); border:1px solid #2b5a3a; border-radius:10px; padding:12px 20px; }
+  .fstats .h { color:#9fc7a8; font-size:13px; }
+  .fstats b { color:#fff; }
 </style>
 </head>
 <body>
@@ -53,14 +64,31 @@
     <div class="goalbanner" id="goalbanner">🎉 进球！</div>
     <div class="veil" id="menu">
       <h2>⚽ 绿茵对决</h2>
-      <p>蓝队（你）vs 红队（AI） · 5v5 · 比赛 2 分钟<br>
-      WASD / 方向键移动 · Shift 冲刺 · J 传球 · 空格射门 · P 暂停 · R 重开<br>
-      系统自动切换离球最近的蓝队球员 · 时间到即终场</p>
+      <p>蓝队（你）vs 红队（AI） · 5v5 · 系统自动切换离球最近的蓝队球员<br>
+      WASD / 方向键移动 · Shift 冲刺 · J 传球 · 空格射门 · P 暂停 · R 重开</p>
+      <div class="opts">
+        <div class="optrow"><span class="lab">难度</span>
+          <button class="opt" data-set="diff" data-val="easy">简单</button>
+          <button class="opt on" data-set="diff" data-val="normal">普通</button>
+          <button class="opt" data-set="diff" data-val="hard">困难</button></div>
+        <div class="optrow"><span class="lab">时长</span>
+          <button class="opt" data-set="len" data-val="60">1 分钟</button>
+          <button class="opt on" data-set="len" data-val="120">2 分钟</button>
+          <button class="opt" data-set="len" data-val="180">3 分钟</button></div>
+        <div class="optrow"><span class="lab">阵型</span>
+          <button class="opt on" data-set="form" data-val="bal">平衡 2-2</button>
+          <button class="opt" data-set="form" data-val="att">进攻 1-3</button>
+          <button class="opt" data-set="form" data-val="def">防守 3-1</button></div>
+        <div class="optrow"><span class="lab">天气</span>
+          <button class="opt on" data-set="wx" data-val="sun">☀ 晴天</button>
+          <button class="opt" data-set="wx" data-val="rain">🌧 雨战</button></div>
+      </div>
       <button class="btn" id="startBtn">▶ 开始比赛</button>
     </div>
     <div class="veil" id="final" style="display:none">
       <h2 id="finalTitle">🏆 蓝队获胜！</h2>
       <div class="big" id="finalScore">0 : 0</div>
+      <div class="fstats" id="finalStats"></div>
       <p id="finalText">再踢一场？</p>
       <button class="btn" id="againBtn">↻ 再踢一场</button>
     </div>
@@ -69,6 +97,14 @@
       <p>按 P 或点下面的按钮继续</p>
       <button class="btn" id="resumeBtn">▶ 继续比赛</button>
     </div>
+  </div>
+
+  <div class="statsrow">
+    <span class="stat">射门 <b id="stShots">0 : 0</b></span>
+    <span class="stat">传球 <b id="stPasses">0 : 0</b></span>
+    <span class="stat">控球 <b id="stPoss">50% : 50%</b></span>
+    <span class="stat">难度 <b id="stDiff">普通</b></span>
+    <span class="stat">天气 <b id="stWx">☀ 晴天</b></span>
   </div>
 
   <div class="bar">
@@ -91,10 +127,30 @@
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 const W = cv.width, H = cv.height;
-const PITCH = { x: 46, y: 26, w: W - 92, h: H - 52 };
+const PITCH = { x: 78, y: 58, w: W - 156, h: H - 116 };
 const GOAL_W = 118;                       // 球门高度（沿 y）
 const GOAL_TOP = (H - GOAL_W) / 2, GOAL_BOT = GOAL_TOP + GOAL_W;
-const MATCH_LEN = 120;                    // 秒
+
+/* 比赛设置（主菜单可选）：难度 / 时长 / 蓝队阵型 / 天气 */
+const settings = { diff: 'normal', len: 120, form: 'bal', wx: 'sun' };
+const DIFFS = { easy: { lab: '简单', ai: 0.82, shootAt: 165 }, normal: { lab: '普通', ai: 1, shootAt: 215 }, hard: { lab: '困难', ai: 1.16, shootAt: 265 } };
+let MATCH_LEN = 120;                    // 秒，随设置变
+
+/* 看台观众：开赛前按固定种子生成彩色小点，整场不变 */
+const crowd = [];
+{ let seed = 20261208; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const cols = ['#e8e3d5','#c94f42','#3f6fb5','#e7b93c','#7fb069','#d9d9d9','#8e6cc8'];
+  for (let i = 0; i < 900; i++) {
+    const edge = Math.floor(rnd() * 4); let x, y;
+    if (edge === 0) { x = rnd() * W; y = rnd() * 44; } else if (edge === 1) { x = rnd() * W; y = H - 44 + rnd() * 44; }
+    else if (edge === 2) { x = rnd() * 62; y = rnd() * H; } else { x = W - 62 + rnd() * 62; y = rnd() * H; }
+    crowd.push({ x, y, c: cols[Math.floor(rnd() * cols.length)], r: 1.6 + rnd() * 1.8 });
+  } }
+/* 雨滴（雨战天气用） */
+const rain = [];
+for (let i = 0; i < 130; i++) rain.push({ x: Math.random() * W, y: Math.random() * H, v: 520 + Math.random() * 260, l: 10 + Math.random() * 9 });
+/* 全场统计：射门 / 传球 / 控球时间 */
+const stats = { shots: [0, 0], passes: [0, 0], poss: [0, 0] };
 
 const $ = id => document.getElementById(id);
 const els = { sb: $('sb'), sr: $('sr'), clock: $('clock'), phase: $('phase'),
@@ -112,19 +168,29 @@ let heldSprint = false;       // 鼠标冲刺按钮
 
 const ball = { x: W/2, y: H/2, vx: 0, vy: 0, r: 9, owner: null };
 
+function formationSpots(form) {
+  // 相对中圈的站位（本队半场一侧）：GK + 4 名外场
+  if (form === 'att') return [
+    { role:'GK', dx:-392, dy:0 }, { role:'DF', dx:-235, dy:0 },
+    { role:'FW', dx:-92, dy:-112 }, { role:'FW', dx:-70, dy:0 }, { role:'FW', dx:-92, dy:112 } ];
+  if (form === 'def') return [
+    { role:'GK', dx:-392, dy:0 },
+    { role:'DF', dx:-240, dy:-118 }, { role:'DF', dx:-252, dy:0 }, { role:'DF', dx:-240, dy:118 },
+    { role:'FW', dx:-78, dy:0 } ];
+  return [
+    { role:'GK', dx:-392, dy:0 },
+    { role:'DF', dx:-238, dy:-112 }, { role:'DF', dx:-238, dy:112 },
+    { role:'FW', dx:-84, dy:-58 }, { role:'FW', dx:-84, dy:58 } ];
+}
 function makeTeam(side) {
-  // side: 0 蓝（左攻右），1 红（右攻左）
+  // side: 0 蓝（左攻右，可选阵型），1 红（右攻左，平衡阵型）
   const s = side === 0 ? 1 : -1;
   const cx = W/2;
-  const spots = [
-    { role:'GK', x: cx + s * -452, y: H/2 },
-    { role:'DF', x: cx + s * -265, y: H/2 - 118 },
-    { role:'DF', x: cx + s * -265, y: H/2 + 118 },
-    { role:'FW', x: cx + s * -88,  y: H/2 - 62 },
-    { role:'FW', x: cx + s * -88,  y: H/2 + 62 },
-  ];
-  return spots.map((p, i) => ({ team: side, num: i+1, role: p.role,
-    homeX: p.x, homeY: p.y, x: p.x, y: p.y, vx: 0, vy: 0, r: 15, speed: p.role==='GK' ? 205 : 252 }));
+  const form = side === 0 ? settings.form : 'bal';
+  const aiMul = side === 1 ? DIFFS[settings.diff].ai : 1;
+  return formationSpots(form).map((p, i) => { const x = cx + s * p.dx, y = H/2 + p.dy;
+    return { team: side, num: i+1, role: p.role, homeX: x, homeY: y, x, y, vx: 0, vy: 0, r: 15,
+      speed: (p.role === 'GK' ? 205 : 252) * aiMul, phase: Math.random() * 6.28, moving: 0 }; });
 }
 let blues = makeTeam(0), reds = makeTeam(1);
 let all = [...blues, ...reds];
@@ -157,12 +223,29 @@ function clampPitch(p, isGK) {
   p.y = Math.max(PITCH.y + m, Math.min(PITCH.y + PITCH.h - m, p.y));
 }
 
+/* WebAudio 小音效（哨声 / 踢球声），无外部文件；拿不到音频设备就静默 */
+let AC = null;
+function beep(freq, dur, type, gain, when) {
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const t = AC.currentTime + (when || 0);
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || 'square'; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain || 0.04, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur);
+  } catch (e) { /* 静默 */ }
+}
+function whistle(long) { beep(2350, long ? 0.5 : 0.16, 'square', 0.03); if (!long) beep(2350, 0.22, 'square', 0.03, 0.2); }
+function thump() { beep(120, 0.09, 'sine', 0.09); }
+
 function startMatch() {
+  MATCH_LEN = settings.len;
   scoreB = 0; scoreR = 0; timeLeft = MATCH_LEN; particles = [];
+  stats.shots = [0, 0]; stats.passes = [0, 0]; stats.poss = [0, 0];
   resetPositions(0);
   mode = 'play';
   els.menu.style.display = 'none'; els.final.style.display = 'none'; els.pause.style.display = 'none';
-  syncBoard('比赛中');
+  syncBoard('比赛中'); syncStats(); whistle(false);
 }
 function togglePause() {
   if (mode === 'play') { mode = 'pause'; els.pause.style.display = 'flex'; syncBoard('已暂停'); }
@@ -177,6 +260,7 @@ function syncBoard(phase) {
 
 function shoot(p) {
   if (ball.owner !== p) return;
+  stats.shots[p.team]++; syncStats(); thump();
   const gx = p.team === 0 ? PITCH.x + PITCH.w + 30 : PITCH.x - 30;
   const gy = H/2 + (keys['arrowup'] || keys['w'] ? -34 : keys['arrowdown'] || keys['s'] ? 34 : (Math.random()*36-18));
   const dx = gx - ball.x, dy = gy - ball.y, d = Math.hypot(dx, dy) || 1;
@@ -184,6 +268,7 @@ function shoot(p) {
 }
 function passBall(p) {
   if (ball.owner !== p) return;
+  stats.passes[p.team]++; syncStats();
   let mate = null, bd = 1e18;
   const mates = p.team === 0 ? blues : reds;
   for (const m of mates) { if (m === p || m.role === 'GK') continue; const d = dist2(m, p); if (d < bd) { bd = d; mate = m; } }
@@ -192,8 +277,17 @@ function passBall(p) {
   ball.owner = null; ball.vx = dx/d * 430; ball.vy = dy/d * 430;
   ball.passTo = mate;
 }
+function syncStats() {
+  const t = stats.poss[0] + stats.poss[1];
+  const pb = t > 0 ? Math.round(stats.poss[0] / t * 100) : 50;
+  $('stShots').textContent = stats.shots[0] + ' : ' + stats.shots[1];
+  $('stPasses').textContent = stats.passes[0] + ' : ' + stats.passes[1];
+  $('stPoss').textContent = pb + '% : ' + (100 - pb) + '%';
+  $('stDiff').textContent = DIFFS[settings.diff].lab;
+  $('stWx').textContent = settings.wx === 'rain' ? '🌧 雨战' : '☀ 晴天';
+}
 function celebrate(team) {
-  mode = 'goal'; goalTimer = 2;
+  mode = 'goal'; goalTimer = 2; whistle(false);
   if (team === 0) { scoreB++; els.banner.textContent = '🎉 进球！蓝队得分！'; }
   else { scoreR++; els.banner.textContent = '🎉 进球！红队得分！'; }
   els.banner.style.display = 'block';
@@ -204,8 +298,16 @@ function celebrate(team) {
   ball.vx = 0; ball.vy = 0;
 }
 function fullTime() {
-  mode = 'full'; syncBoard('终场');
+  mode = 'full'; syncBoard('终场'); whistle(true);
   els.finalScore.textContent = scoreB + ' : ' + scoreR;
+  const t = stats.poss[0] + stats.poss[1];
+  const pb = t > 0 ? Math.round(stats.poss[0] / t * 100) : 50;
+  $('finalStats').innerHTML =
+    '<span class="h"></span><span class="h">蓝队</span><span class="h">红队</span>' +
+    '<span>射门</span><b>' + stats.shots[0] + '</b><b>' + stats.shots[1] + '</b>' +
+    '<span>传球</span><b>' + stats.passes[0] + '</b><b>' + stats.passes[1] + '</b>' +
+    '<span>控球率</span><b>' + pb + '%</b><b>' + (100 - pb) + '%</b>' +
+    '<span>难度 / 天气</span><b>' + DIFFS[settings.diff].lab + '</b><b>' + (settings.wx === 'rain' ? '雨战' : '晴天') + '</b>';
   if (scoreB > scoreR) { els.finalTitle.textContent = '🏆 蓝队获胜！'; els.finalText.textContent = '恭喜你击败了红队 AI，再踢一场？'; }
   else if (scoreR > scoreB) { els.finalTitle.textContent = '红队获胜'; els.finalText.textContent = '差一点，再来一场翻盘？'; }
   else { els.finalTitle.textContent = '🤝 平局！'; els.finalText.textContent = '势均力敌，再踢一场分胜负？'; }
@@ -216,9 +318,10 @@ function aiStep(p, dt) {
   const mine = p.team === 0 ? blues : reds;
   const foeGoalX = p.team === 0 ? PITCH.x + PITCH.w : PITCH.x;
   if (ball.owner === p) {
-    // 带球：冲向对方球门，近了就射
+    // 带球：冲向对方球门，近了就射（射程随难度变，红队用设置值）
     moveToward(p, foeGoalX, H/2 + Math.sin(p.x * 0.02) * 26, dt);
-    if (Math.abs(ball.x - foeGoalX) < 215) shoot(p);
+    const range = p.team === 1 ? DIFFS[settings.diff].shootAt : 215;
+    if (Math.abs(ball.x - foeGoalX) < range) shoot(p);
     else if (Math.random() < 0.006) passBall(p);
     return;
   }
@@ -265,11 +368,14 @@ function step(dt) {
 
   // 球
   if (ball.owner) {
+    stats.poss[ball.owner.team] += dt;
+    if (Math.random() < 0.02) syncStats();
     const o = ball.owner, dir = o.team === 0 ? 1 : -1;
     ball.x = o.x + dir * (o.r + 6); ball.y = o.y;
   } else {
     ball.x += ball.vx * dt; ball.y += ball.vy * dt;
-    ball.vx *= Math.pow(0.28, dt); ball.vy *= Math.pow(0.28, dt);
+    const fric = settings.wx === 'rain' ? 0.16 : 0.28;   // 雨天草皮更滑，球速衰减慢
+    ball.vx *= Math.pow(fric, dt); ball.vy *= Math.pow(fric, dt);
     if (Math.hypot(ball.vx, ball.vy) < 6) { ball.vx = 0; ball.vy = 0; }
     // 上下边线反弹
     if (ball.y < PITCH.y + ball.r) { ball.y = PITCH.y + ball.r; ball.vy = Math.abs(ball.vy); }
@@ -296,11 +402,31 @@ function stepParticles(dt) {
   particles = particles.filter(p => p.life > 0);
 }
 
+function drawStands() {
+  // 看台底色 + 观众彩点 + 四角 floodlight 光晕
+  ctx.fillStyle = '#263238'; ctx.fillRect(0, 0, W, H);
+  for (const c of crowd) { ctx.fillStyle = c.c; ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI*2); ctx.fill(); }
+  for (const [fx, fy] of [[30, 24], [W - 30, 24], [30, H - 24], [W - 30, H - 24]]) {
+    const g = ctx.createRadialGradient(fx, fy, 2, fx, fy, 90);
+    g.addColorStop(0, 'rgba(255,244,190,.85)'); g.addColorStop(1, 'rgba(255,244,190,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(fx, fy, 90, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#f5f0d8'; ctx.beginPath(); ctx.arc(fx, fy, 5, 0, Math.PI*2); ctx.fill();
+  }
+  // 广告牌（球场上下两侧）
+  const ads = [['#1565c0', '绿茵对决 GREEN DUEL'], ['#c62828', '5v5 足球之夜'], ['#ef6c00', '冲刺 · 传球 · 射门'], ['#2e7d32', '原创小游戏']];
+  const aw = PITCH.w / ads.length;
+  for (let i = 0; i < ads.length; i++) {
+    for (const y0 of [PITCH.y - 14, PITCH.y + PITCH.h + 2]) {
+      ctx.fillStyle = ads[i][0]; ctx.fillRect(PITCH.x + aw * i + 2, y0, aw - 4, 12);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 8.5px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(ads[i][1], PITCH.x + aw * i + aw / 2, y0 + 6.5);
+    }
+  }
+}
 function drawPitch() {
+  drawStands();
   // 草坪条纹
   for (let i = 0; i < 12; i++) { ctx.fillStyle = i % 2 ? '#2f9443' : '#27853a'; ctx.fillRect(PITCH.x + PITCH.w*i/12, PITCH.y, PITCH.w/12 + 1, PITCH.h); }
-  ctx.fillStyle = '#1d6b30'; ctx.fillRect(0, 0, W, PITCH.y); ctx.fillRect(0, PITCH.y + PITCH.h, W, H);
-  ctx.fillRect(0, 0, PITCH.x, H); ctx.fillRect(PITCH.x + PITCH.w, 0, W, H);
   ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = 2.5;
   ctx.strokeRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h);
   ctx.beginPath(); ctx.moveTo(W/2, PITCH.y); ctx.lineTo(W/2, PITCH.y + PITCH.h); ctx.stroke();
@@ -322,35 +448,67 @@ function drawPitch() {
   }
 }
 function drawPlayer(p) {
+  // 影子 + 跑动时上下起伏（只影响画面，不影响判定）
+  const bob = (mode === 'play' || mode === 'goal') ? Math.sin(performance.now() / 120 + p.phase) * 1.7 : 0;
+  ctx.fillStyle = 'rgba(0,0,0,.28)';
+  ctx.beginPath(); ctx.ellipse(p.x, p.y + p.r - 1, p.r * 0.95, 4.5, 0, 0, Math.PI*2); ctx.fill();
+  const py = p.y + bob;
   if (p === active && mode !== 'menu') {
     ctx.strokeStyle = '#ffd94d'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 6, 0, Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(p.x, py, p.r + 6, 0, Math.PI*2); ctx.stroke();
     ctx.fillStyle = '#ffd94d';
-    ctx.beginPath(); ctx.moveTo(p.x - 6, p.y - p.r - 17); ctx.lineTo(p.x + 6, p.y - p.r - 17); ctx.lineTo(p.x, p.y - p.r - 9); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(p.x - 6, py - p.r - 17); ctx.lineTo(p.x + 6, py - p.r - 17); ctx.lineTo(p.x, py - p.r - 9); ctx.closePath(); ctx.fill();
   }
   ctx.fillStyle = p.team === 0 ? '#2470d8' : '#d8402f';
-  ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(p.x, py, p.r, 0, Math.PI*2); ctx.fill();
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke();
   ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(String(p.num), p.x, p.y + 0.5);
+  ctx.fillText(String(p.num), p.x, py + 0.5);
 }
 function drawBall() {
+  ctx.fillStyle = 'rgba(0,0,0,.3)';
+  ctx.beginPath(); ctx.ellipse(ball.x, ball.y + ball.r - 1, ball.r * 0.95, 3.6, 0, 0, Math.PI*2); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI*2); ctx.fill();
   ctx.strokeStyle = '#222'; ctx.lineWidth = 1.6; ctx.stroke();
   ctx.fillStyle = '#222';
   for (const [dx, dy] of [[0,0],[-5,-4],[5,-4],[-5,4],[5,4]]) { ctx.beginPath(); ctx.arc(ball.x+dx, ball.y+dy, 1.8, 0, Math.PI*2); ctx.fill(); }
 }
+function drawFlags() {
+  // 四个角的角旗
+  for (const [fx, fy] of [[PITCH.x, PITCH.y], [PITCH.x + PITCH.w, PITCH.y], [PITCH.x, PITCH.y + PITCH.h], [PITCH.x + PITCH.w, PITCH.y + PITCH.h]]) {
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 13); ctx.stroke();
+    ctx.fillStyle = '#ffd94d';
+    ctx.beginPath(); ctx.moveTo(fx, fy - 13); ctx.lineTo(fx + 8, fy - 10); ctx.lineTo(fx, fy - 7); ctx.closePath(); ctx.fill();
+  }
+}
+function drawRain(dt) {
+  if (settings.wx !== 'rain') return;
+  ctx.strokeStyle = 'rgba(190,220,255,.5)'; ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for (const r of rain) {
+    r.y += r.v * dt; r.x -= r.v * 0.18 * dt;
+    if (r.y > H) { r.y = -12; r.x = Math.random() * (W + 60); }
+    ctx.moveTo(r.x, r.y); ctx.lineTo(r.x - r.l * 0.18, r.y + r.l);
+  }
+  ctx.stroke();
+  // 雨夜压暗一层，球场灯光感更强
+  ctx.fillStyle = 'rgba(10,20,50,.12)'; ctx.fillRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h);
+}
+let lastDrawDt = 0.016;
 function draw() {
   ctx.clearRect(0, 0, W, H);
   drawPitch();
+  drawFlags();
   for (const p of all) drawPlayer(p);
   drawBall();
   for (const pt of particles) { ctx.globalAlpha = Math.max(0, Math.min(1, pt.life)); ctx.fillStyle = pt.c; ctx.fillRect(pt.x, pt.y, pt.s, pt.s); }
   ctx.globalAlpha = 1;
+  drawRain(lastDrawDt);
 }
 function loop(ts) {
   const dt = Math.min(0.033, lastTs ? (ts - lastTs) / 1000 : 0.016);
-  lastTs = ts;
+  lastTs = ts; lastDrawDt = dt;
   step(dt); draw();
   requestAnimationFrame(loop);
 }
@@ -383,6 +541,19 @@ for (const b of document.querySelectorAll('[data-dir]')) {
   b.addEventListener('pointerleave', () => { if (heldDir === b.dataset.dir) heldDir = null; });
 }
 
+/* 主菜单设置：难度 / 时长 / 阵型 / 天气，点选即生效 */
+for (const b of document.querySelectorAll('.opt')) {
+  b.addEventListener('click', () => {
+    const group = b.dataset.set;
+    for (const o of document.querySelectorAll('.opt[data-set="' + group + '"]')) o.classList.remove('on');
+    b.classList.add('on');
+    if (group === 'len') settings.len = Number(b.dataset.val);
+    else settings[group] = b.dataset.val;
+    if (mode === 'menu') { resetPositions(0); timeLeft = settings.len; syncBoard('等待开球'); }
+    syncStats();
+  });
+}
+
 /* 自动化实测接口（不影响游玩） */
 window.__soccer = {
   get state() { return mode; },
@@ -391,6 +562,9 @@ window.__soccer = {
   get ball() { return { x: ball.x, y: ball.y, owner: ball.owner ? ball.owner.num + ':' + ball.owner.team : null }; },
   get activePos() { return { x: active.x, y: active.y }; },
   start: startMatch,
+  get stats() { return { shots: [...stats.shots], passes: [...stats.passes], poss: [...stats.poss] }; },
+  get settings() { return { ...settings }; },
+  setOpt: (group, val) => { const b = document.querySelector('.opt[data-set="' + group + '"][data-val="' + val + '"]'); if (b) b.click(); },
   pause: togglePause,
   shoot: () => shoot(active),
   pass: () => passBall(active),
@@ -401,6 +575,7 @@ window.__soccer = {
 
 resetPositions(0);
 syncBoard('等待开球');
+syncStats();
 requestAnimationFrame(loop);
 </script>
 </body>
