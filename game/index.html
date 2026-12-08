@@ -1,536 +1,401 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>绿茵对决 · 原创足球小游戏</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>绿茵对决 · 5v5 足球</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    background: #0d1f14;
-    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
-    color: #fff;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    min-height: 100vh;
-    padding: 18px 12px 28px;
-  }
-  h1 { font-size: 26px; letter-spacing: 2px; margin-bottom: 4px; }
-  h1 span { color: #7ee787; }
-  .sub { color: #9db8a4; font-size: 13px; margin-bottom: 12px; }
-  #wrap { position: relative; width: 1000px; max-width: 100%; }
-  canvas {
-    display: block;
-    width: 100%;
-    border-radius: 12px;
-    box-shadow: 0 10px 40px rgba(0,0,0,.55);
-    background: #2e8b3a;
-  }
-  .controls {
-    display: flex; gap: 10px; justify-content: center;
-    margin-top: 14px; flex-wrap: wrap;
-  }
-  .controls button {
-    font-size: 15px; padding: 9px 22px; border: none; border-radius: 999px;
-    background: #2ea043; color: #fff; cursor: pointer; font-weight: 700;
-    transition: transform .08s, background .15s;
-  }
-  .controls button:hover { background: #3fb950; transform: translateY(-1px); }
-  .controls button.secondary { background: #30363d; }
-  .controls button.secondary:hover { background: #484f58; }
-  .hint { margin-top: 10px; color: #9db8a4; font-size: 13px; text-align: center; line-height: 1.7; }
-  .hint b { color: #d6e8da; }
-  .foot { margin-top: 8px; color: #6b8371; font-size: 12px; }
+  body { background:#0a2417; color:#eef7f0; font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif; min-height:100vh; }
+  .wrap { max-width:1060px; margin:0 auto; padding:14px 12px 10px; }
+  h1 { text-align:center; font-size:26px; letter-spacing:2px; }
+  .sub { text-align:center; color:#9fc7a8; font-size:13px; margin:4px 0 10px; }
+  .board { display:flex; align-items:center; justify-content:space-between; background:#10341f; border:1px solid #2b5a3a; border-radius:12px; padding:10px 22px; }
+  .team { text-align:center; min-width:130px; }
+  .team .name { font-size:21px; font-weight:800; }
+  .team .hint { font-size:12px; color:#9fc7a8; margin-top:3px; }
+  .blue .name { color:#57a8ff; } .red .name { color:#ff6b5e; }
+  .mid { text-align:center; }
+  .score { font-size:36px; font-weight:900; letter-spacing:4px; }
+  .clock { color:#ffd94d; font-weight:800; font-size:17px; margin-top:2px; }
+  .phase { font-size:12px; color:#cfe8d4; margin-top:3px; }
+  .stage { position:relative; margin-top:12px; }
+  canvas { display:block; width:100%; border-radius:10px; background:#2e8b3e; }
+  .veil { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; background:rgba(6,26,13,.72); border-radius:10px; text-align:center; padding:20px; }
+  .veil h2 { font-size:34px; }
+  .veil p { color:#d7ecd9; font-size:15px; line-height:1.7; }
+  .veil .big { font-size:46px; font-weight:900; }
+  .btn { background:#fff; color:#123; border:0; border-radius:999px; padding:11px 26px; font-size:16px; font-weight:700; cursor:pointer; }
+  .btn:hover { background:#ffd94d; }
+  .goalbanner { position:absolute; left:0; right:0; top:34%; text-align:center; font-size:40px; font-weight:900; color:#ffd94d; text-shadow:0 3px 14px rgba(0,0,0,.55); pointer-events:none; display:none; }
+  .bar { display:flex; gap:8px; justify-content:center; margin-top:10px; flex-wrap:wrap; }
+  .bar button { background:#17452a; color:#eef7f0; border:1px solid #2b5a3a; border-radius:8px; padding:7px 14px; cursor:pointer; font-size:14px; }
+  .bar button:hover { background:#1f5c36; }
+  .keys { text-align:center; color:#9fc7a8; font-size:12px; margin-top:8px; }
 </style>
 </head>
 <body>
-  <h1>⚽ 绿茵对决 <span>SOCCER SHOWDOWN</span></h1>
-  <div class="sub">原创 5v5 足球小游戏 · 离线运行 · 无需联网</div>
-  <div id="wrap"><canvas id="game" width="1000" height="700"></canvas></div>
-  <div class="controls">
-    <button id="btnStart">▶ 开始比赛</button>
-    <button id="btnPause" class="secondary">⏸ 暂停</button>
-    <button id="btnRestart" class="secondary">↻ 重新开始</button>
+<div class="wrap">
+  <h1>⚽ 绿茵对决 · 5v5 足球</h1>
+  <div class="sub">原创足球小游戏 · 纯离线运行 · 无需联网</div>
+  <div class="board">
+    <div class="team blue"><div class="name">蓝队</div><div class="hint">你控制 · 黄圈球员</div></div>
+    <div class="mid">
+      <div class="score"><span id="sb">0</span> : <span id="sr">0</span></div>
+      <div class="clock">⏱ <span id="clock">02:00</span></div>
+      <div class="phase" id="phase">等待开球</div>
+    </div>
+    <div class="team red"><div class="name">红队</div><div class="hint">AI 对手 · 时长 2:00</div></div>
   </div>
-  <div class="hint">
-    操作：<b>WASD / 方向键</b> 移动（自动切换离球最近的蓝队球员）· <b>空格</b> 射门 ·
-    <b>P</b> 暂停 · <b>R</b> 重新开始<br>
-    蓝队向右进攻，红队向左进攻 · 比赛时长 2 分钟，时间到即终场
+
+  <div class="stage">
+    <canvas id="cv" width="1024" height="500"></canvas>
+    <div class="goalbanner" id="goalbanner">🎉 进球！</div>
+    <div class="veil" id="menu">
+      <h2>⚽ 绿茵对决</h2>
+      <p>蓝队（你）vs 红队（AI） · 5v5 · 比赛 2 分钟<br>
+      WASD / 方向键移动 · J 传球 · 空格射门 · P 暂停 · R 重开<br>
+      系统自动切换离球最近的蓝队球员 · 时间到即终场</p>
+      <button class="btn" id="startBtn">▶ 开始比赛</button>
+    </div>
+    <div class="veil" id="final" style="display:none">
+      <h2 id="finalTitle">🏆 蓝队获胜！</h2>
+      <div class="big" id="finalScore">0 : 0</div>
+      <p id="finalText">再踢一场？</p>
+      <button class="btn" id="againBtn">↻ 再踢一场</button>
+    </div>
+    <div class="veil" id="pauseVeil" style="display:none">
+      <h2>⏸ 已暂停</h2>
+      <p>按 P 或点下面的按钮继续</p>
+      <button class="btn" id="resumeBtn">▶ 继续比赛</button>
+    </div>
   </div>
-  <div class="foot">原创作品 · 全部代码与资源内联于单个 HTML 文件 · 可离线打开运行</div>
+
+  <div class="bar">
+    <button id="btnStart">开始比赛</button>
+    <button id="btnPause">暂停</button>
+    <button id="btnRestart">重新开始</button>
+    <button id="btnPass">传球 (J)</button>
+    <button id="btnShoot">射门 (空格)</button>
+    <button data-dir="up">▲</button><button data-dir="down">▼</button>
+    <button data-dir="left">◀</button><button data-dir="right">▶</button>
+  </div>
+  <div class="keys">键盘：WASD / 方向键移动 · J 传球 · 空格射门 · P 暂停 · R 重开 · Enter 开始</div>
+</div>
 
 <script>
-"use strict";
-/* ============================================================
-   绿茵对决 · 原创 5v5 足球小游戏（单文件离线版）
-   队伍：蓝队（玩家）vs 红队（AI）| 时长 2:00 | 进球、计分、终场
-   ============================================================ */
-const cv = document.getElementById('game');
+'use strict';
+/* 绿茵对决 — 本会话从零编写的 5v5 Canvas 足球游戏。
+   规则：2 分钟一局，进球后庆祝约 2 秒由失球方开球，终场结算可重开。 */
+const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
+const W = cv.width, H = cv.height;
+const PITCH = { x: 46, y: 26, w: W - 92, h: H - 52 };
+const GOAL_W = 118;                       // 球门高度（沿 y）
+const GOAL_TOP = (H - GOAL_W) / 2, GOAL_BOT = GOAL_TOP + GOAL_W;
+const MATCH_LEN = 120;                    // 秒
 
-// ---- 场地 ----
-const FIELD = { x: 40, y: 96, w: 920, h: 560 };   // 场地矩形
-const GOAL_MOUTH = 150;                            // 球门开口高度
-const GOAL_DEPTH = 26;                             // 球门深度
-const CY = FIELD.y + FIELD.h / 2;
-const MATCH_LEN = 120;                             // 比赛时长（秒）
+const $ = id => document.getElementById(id);
+const els = { sb: $('sb'), sr: $('sr'), clock: $('clock'), phase: $('phase'),
+  menu: $('menu'), final: $('final'), pause: $('pauseVeil'), banner: $('goalbanner'),
+  finalTitle: $('finalTitle'), finalScore: $('finalScore'), finalText: $('finalText') };
 
-// ---- 状态 ----
-let state = 'menu';        // menu | playing | goal | paused | ended
-let clock = MATCH_LEN;     // 剩余秒
-let score = { blue: 0, red: 0 };
-let goalTimer = 0;         // 进球庆祝计时
-let goalText = '';
-let timeAcc = 0;
-let controlled = null;     // 玩家当前控制的蓝队球员
-let switchTimer = 0;
-let lastKick = 0;
-
+let mode = 'menu';            // menu | play | goal | pause | full
+let scoreB = 0, scoreR = 0;
+let timeLeft = MATCH_LEN;
+let goalTimer = 0, lastTs = 0;
+let particles = [];
 const keys = {};
-addEventListener('keydown', e => {
-  keys[e.key.toLowerCase()] = true;
-  if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(e.key.toLowerCase())) e.preventDefault();
-  if (e.key === 'Enter' && (state === 'menu' || state === 'ended')) startMatch();
-  if (e.key.toLowerCase() === 'p' && (state === 'playing' || state === 'paused')) togglePause();
-  if (e.key.toLowerCase() === 'r') startMatch();
-});
-addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+let heldDir = null;           // 鼠标方向按钮
 
-// ---- 球员 ----
-function makeTeam(team, color, dark, attackDir) {
-  // 阵型：1 门将 + 4 外场
-  const gx = attackDir > 0 ? FIELD.x + 34 : FIELD.x + FIELD.w - 34;
+const ball = { x: W/2, y: H/2, vx: 0, vy: 0, r: 9, owner: null };
+
+function makeTeam(side) {
+  // side: 0 蓝（左攻右），1 红（右攻左）
+  const s = side === 0 ? 1 : -1;
+  const cx = W/2;
   const spots = [
-    { x: gx, y: CY, role: 'gk' },
-    { x: FIELD.x + FIELD.w * (attackDir > 0 ? 0.30 : 0.70), y: FIELD.y + FIELD.h * 0.28, role: 'df' },
-    { x: FIELD.x + FIELD.w * (attackDir > 0 ? 0.30 : 0.70), y: FIELD.y + FIELD.h * 0.72, role: 'df' },
-    { x: FIELD.x + FIELD.w * (attackDir > 0 ? 0.55 : 0.45), y: FIELD.y + FIELD.h * 0.35, role: 'mf' },
-    { x: FIELD.x + FIELD.w * (attackDir > 0 ? 0.55 : 0.45), y: FIELD.y + FIELD.h * 0.65, role: 'mf' },
+    { role:'GK', x: cx + s * -452, y: H/2 },
+    { role:'DF', x: cx + s * -265, y: H/2 - 118 },
+    { role:'DF', x: cx + s * -265, y: H/2 + 118 },
+    { role:'FW', x: cx + s * -88,  y: H/2 - 62 },
+    { role:'FW', x: cx + s * -88,  y: H/2 + 62 },
   ];
-  return spots.map((s, i) => ({
-    team, color, dark, role: s.role, num: i + 1,
-    x: s.x, y: s.y, hx: s.x, hy: s.y,
-    vx: 0, vy: 0, r: 15, speed: s.role === 'gk' ? 200 : 185,
-    dirX: attackDir, dirY: 0, kickCd: 0, hasBall: false
-  }));
+  return spots.map((p, i) => ({ team: side, num: i+1, role: p.role,
+    homeX: p.x, homeY: p.y, x: p.x, y: p.y, vx: 0, vy: 0, r: 15, speed: p.role==='GK' ? 205 : 252 }));
 }
-let blue = [], red = [];
-const ball = { x: FIELD.x + FIELD.w / 2, y: CY, vx: 0, vy: 0, r: 9 };
+let blues = makeTeam(0), reds = makeTeam(1);
+let all = [...blues, ...reds];
+let active = blues[3];        // 玩家当前控制的蓝队球员
 
 function resetPositions(kickoffTeam) {
-  blue = makeTeam('blue', '#2f81f7', '#1f6feb', +1);
-  red = makeTeam('red', '#f85149', '#da3633', -1);
-  ball.x = FIELD.x + FIELD.w / 2; ball.y = CY; ball.vx = 0; ball.vy = 0;
-  // 开球方中场稍靠近球
-  const kicker = (kickoffTeam === 'blue' ? blue : red).find(p => p.role === 'mf');
-  if (kicker) { kicker.x = ball.x + (kickoffTeam === 'blue' ? -26 : 26); kicker.y = ball.y; }
-  controlled = blue.find(p => p.role === 'mf');
+  blues = makeTeam(0); reds = makeTeam(1); all = [...blues, ...reds];
+  ball.x = W/2; ball.y = H/2; ball.vx = 0; ball.vy = 0;
+  const side = kickoffTeam === 0 ? blues : reds;
+  const taker = side[3];
+  taker.x = W/2 + (kickoffTeam === 0 ? -16 : 16); taker.y = H/2;
+  ball.owner = taker;
+  pickActive();
+}
+function pickActive() {
+  let best = null, bd = 1e18;
+  for (const p of blues) { const d = dist2(p, ball); if (d < bd) { bd = d; best = p; } }
+  active = best;
+}
+function dist2(a, b) { const dx = a.x-b.x, dy = a.y-b.y; return dx*dx + dy*dy; }
+function moveToward(p, tx, ty, dt, speed) {
+  const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
+  if (d < 3) return;
+  const v = Math.min(speed || p.speed, d / Math.max(dt, 0.001));
+  p.x += dx / d * v * dt; p.y += dy / d * v * dt;
+}
+function clampPitch(p, isGK) {
+  const m = isGK ? 6 : p.r;
+  p.x = Math.max(PITCH.x - 26, Math.min(PITCH.x + PITCH.w + 26, p.x));
+  p.y = Math.max(PITCH.y + m, Math.min(PITCH.y + PITCH.h - m, p.y));
 }
 
 function startMatch() {
-  score = { blue: 0, red: 0 };
-  clock = MATCH_LEN;
-  resetPositions('blue');
-  state = 'playing';
-  document.getElementById('btnStart').textContent = '▶ 比赛中…';
-  beep(660, 0.12); setTimeout(() => beep(660, 0.12), 160); setTimeout(() => beep(880, 0.25), 320);
+  scoreB = 0; scoreR = 0; timeLeft = MATCH_LEN; particles = [];
+  resetPositions(0);
+  mode = 'play';
+  els.menu.style.display = 'none'; els.final.style.display = 'none'; els.pause.style.display = 'none';
+  syncBoard('比赛中');
 }
 function togglePause() {
-  if (state === 'playing') { state = 'paused'; }
-  else if (state === 'paused') { state = 'playing'; }
+  if (mode === 'play') { mode = 'pause'; els.pause.style.display = 'flex'; syncBoard('已暂停'); }
+  else if (mode === 'pause') { mode = 'play'; els.pause.style.display = 'none'; syncBoard('比赛中'); }
 }
-function endMatch() {
-  state = 'ended';
-  document.getElementById('btnStart').textContent = '▶ 再来一局';
-  beep(880, 0.2); setTimeout(() => beep(880, 0.2), 250); setTimeout(() => beep(880, 0.45), 500);
+function fmt(t) { t = Math.max(0, Math.ceil(t)); return String(Math.floor(t/60)).padStart(2,'0') + ':' + String(t%60).padStart(2,'0'); }
+function syncBoard(phase) {
+  els.sb.textContent = scoreB; els.sr.textContent = scoreR;
+  els.clock.textContent = fmt(timeLeft);
+  if (phase) els.phase.textContent = phase;
 }
-function doGoal(team) {
-  score[team]++;
-  goalText = team === 'blue' ? '⚽ 蓝队进球！' : '⚽ 红队进球！';
-  state = 'goal'; goalTimer = 2.2;
-  // 进球后立即停球并把球拉回场内，防止同一球重复计分
+
+function shoot(p) {
+  if (ball.owner !== p) return;
+  const gx = p.team === 0 ? PITCH.x + PITCH.w + 30 : PITCH.x - 30;
+  const gy = H/2 + (keys['arrowup'] || keys['w'] ? -34 : keys['arrowdown'] || keys['s'] ? 34 : (Math.random()*36-18));
+  const dx = gx - ball.x, dy = gy - ball.y, d = Math.hypot(dx, dy) || 1;
+  ball.owner = null; ball.vx = dx/d * 640; ball.vy = dy/d * 640;
+}
+function passBall(p) {
+  if (ball.owner !== p) return;
+  let mate = null, bd = 1e18;
+  const mates = p.team === 0 ? blues : reds;
+  for (const m of mates) { if (m === p || m.role === 'GK') continue; const d = dist2(m, p); if (d < bd) { bd = d; mate = m; } }
+  if (!mate) return;
+  const dx = mate.x - ball.x, dy = mate.y - ball.y, d = Math.hypot(dx, dy) || 1;
+  ball.owner = null; ball.vx = dx/d * 430; ball.vy = dy/d * 430;
+  ball.passTo = mate;
+}
+function celebrate(team) {
+  mode = 'goal'; goalTimer = 2;
+  if (team === 0) { scoreB++; els.banner.textContent = '🎉 进球！蓝队得分！'; }
+  else { scoreR++; els.banner.textContent = '🎉 进球！红队得分！'; }
+  els.banner.style.display = 'block';
+  syncBoard(team === 0 ? '蓝队进球！' : '红队进球！');
+  for (let i = 0; i < 70; i++) particles.push({ x: ball.x, y: ball.y,
+    vx: (Math.random()-0.5)*430, vy: (Math.random()-0.75)*430, life: 1.1 + Math.random()*0.5,
+    c: ['#ffd94d','#57a8ff','#ff6b5e','#7be495','#ffffff'][i % 5], s: 2 + Math.random()*3.5 });
   ball.vx = 0; ball.vy = 0;
-  ball.x = clamp(ball.x, FIELD.x + 30, FIELD.x + FIELD.w - 30);
-  beep(523, 0.15); setTimeout(() => beep(659, 0.15), 150); setTimeout(() => beep(784, 0.35), 300);
+}
+function fullTime() {
+  mode = 'full'; syncBoard('终场');
+  els.finalScore.textContent = scoreB + ' : ' + scoreR;
+  if (scoreB > scoreR) { els.finalTitle.textContent = '🏆 蓝队获胜！'; els.finalText.textContent = '恭喜你击败了红队 AI，再踢一场？'; }
+  else if (scoreR > scoreB) { els.finalTitle.textContent = '红队获胜'; els.finalText.textContent = '差一点，再来一场翻盘？'; }
+  else { els.finalTitle.textContent = '🤝 平局！'; els.finalText.textContent = '势均力敌，再踢一场分胜负？'; }
+  els.final.style.display = 'flex';
 }
 
-// ---- 音效（WebAudio，无外部文件） ----
-let AC = null;
-function beep(freq, dur) {
-  try {
-    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
-    const o = AC.createOscillator(), g = AC.createGain();
-    o.frequency.value = freq; o.type = 'sine';
-    g.gain.setValueAtTime(0.12, AC.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + dur);
-    o.connect(g); g.connect(AC.destination);
-    o.start(); o.stop(AC.currentTime + dur);
-  } catch (e) { /* 无音频环境时静默 */ }
+function aiStep(p, dt) {
+  const mine = p.team === 0 ? blues : reds;
+  const foeGoalX = p.team === 0 ? PITCH.x + PITCH.w : PITCH.x;
+  if (ball.owner === p) {
+    // 带球：冲向对方球门，近了就射
+    moveToward(p, foeGoalX, H/2 + Math.sin(p.x * 0.02) * 26, dt);
+    if (Math.abs(ball.x - foeGoalX) < 215) shoot(p);
+    else if (Math.random() < 0.006) passBall(p);
+    return;
+  }
+  if (ball.owner && ball.owner.team === p.team) { moveToward(p, p.homeX, p.homeY, dt, p.speed * 0.55); return; }
+  if (p.role === 'GK') {
+    const gx = p.team === 0 ? PITCH.x + 8 : PITCH.x + PITCH.w - 8;
+    moveToward(p, gx, Math.max(GOAL_TOP + 14, Math.min(GOAL_BOT - 14, ball.y)), dt);
+    return;
+  }
+  // 离球最近的外场球员去抢，其余回位
+  const chasers = mine.filter(q => q.role !== 'GK').sort((a,b) => dist2(a, ball) - dist2(b, ball));
+  if (chasers[0] === p) moveToward(p, ball.x, ball.y, dt);
+  else moveToward(p, (p.homeX + ball.x) / 2, (p.homeY + ball.y) / 2, dt, p.speed * 0.6);
 }
 
-// ---- 工具 ----
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
-function moveToward(p, tx, ty, speed, dt) {
-  const d = dist(p.x, p.y, tx, ty);
-  if (d < 4) { p.vx *= 0.8; p.vy *= 0.8; return; }
-  p.vx = (tx - p.x) / d * speed;
-  p.vy = (ty - p.y) / d * speed;
-  p.dirX = (tx - p.x) / d; p.dirY = (ty - p.y) / d;
-}
+function step(dt) {
+  if (mode === 'goal') {
+    goalTimer -= dt; stepParticles(dt);
+    if (goalTimer <= 0) { els.banner.style.display = 'none'; resetPositions(scoreB + scoreR === 0 ? 0 : (lastScorer === 0 ? 1 : 0)); mode = 'play'; syncBoard('重新开球'); }
+    return;
+  }
+  if (mode !== 'play') return;
+  timeLeft -= dt;
+  if (timeLeft <= 0) { timeLeft = 0; syncBoard(); fullTime(); return; }
 
-// ---- 玩家控制 ----
-function updateControlled(dt) {
-  if (!controlled) return;
+  // 玩家输入
   let ix = 0, iy = 0;
   if (keys['a'] || keys['arrowleft']) ix -= 1;
   if (keys['d'] || keys['arrowright']) ix += 1;
   if (keys['w'] || keys['arrowup']) iy -= 1;
   if (keys['s'] || keys['arrowdown']) iy += 1;
-  if (ix || iy) {
-    const n = Math.hypot(ix, iy);
-    controlled.vx = ix / n * 235; controlled.vy = iy / n * 235;
-    controlled.dirX = ix / n; controlled.dirY = iy / n;
+  if (heldDir === 'left') ix -= 1; if (heldDir === 'right') ix += 1;
+  if (heldDir === 'up') iy -= 1; if (heldDir === 'down') iy += 1;
+  if (ix || iy) { const d = Math.hypot(ix, iy); active.x += ix/d * active.speed * dt; active.y += iy/d * active.speed * dt; }
+
+  for (const p of all) if (p !== active) aiStep(p, dt);
+  for (const p of all) clampPitch(p, p.role === 'GK');
+
+  // 球员之间不重叠
+  for (let i = 0; i < all.length; i++) for (let j = i+1; j < all.length; j++) {
+    const a = all[i], b = all[j], dx = b.x-a.x, dy = b.y-a.y, d = Math.hypot(dx, dy), min = a.r + b.r;
+    if (d > 0 && d < min) { const push = (min-d)/2; a.x -= dx/d*push; a.y -= dy/d*push; b.x += dx/d*push; b.y += dy/d*push; }
+  }
+
+  // 球
+  if (ball.owner) {
+    const o = ball.owner, dir = o.team === 0 ? 1 : -1;
+    ball.x = o.x + dir * (o.r + 6); ball.y = o.y;
   } else {
-    controlled.vx *= 0.82; controlled.vy *= 0.82;
+    ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+    ball.vx *= Math.pow(0.28, dt); ball.vy *= Math.pow(0.28, dt);
+    if (Math.hypot(ball.vx, ball.vy) < 6) { ball.vx = 0; ball.vy = 0; }
+    // 上下边线反弹
+    if (ball.y < PITCH.y + ball.r) { ball.y = PITCH.y + ball.r; ball.vy = Math.abs(ball.vy); }
+    if (ball.y > PITCH.y + PITCH.h - ball.r) { ball.y = PITCH.y + PITCH.h - ball.r; ball.vy = -Math.abs(ball.vy); }
+    // 左右：球门范围内判进球，其余反弹
+    const inMouth = ball.y > GOAL_TOP && ball.y < GOAL_BOT;
+    if (ball.x > PITCH.x + PITCH.w + ball.r && inMouth) { lastScorer = 0; celebrate(0); return; }
+    if (ball.x < PITCH.x - ball.r && inMouth) { lastScorer = 1; celebrate(1); return; }
+    if (ball.x > PITCH.x + PITCH.w - ball.r && !inMouth) { ball.x = PITCH.x + PITCH.w - ball.r; ball.vx = -Math.abs(ball.vx); }
+    if (ball.x < PITCH.x + ball.r && !inMouth) { ball.x = PITCH.x + ball.r; ball.vx = Math.abs(ball.vx); }
+    ball.x = Math.max(PITCH.x - 34, Math.min(PITCH.x + PITCH.w + 34, ball.x));
+    // 接球 / 抢断：传球目标优先，其次任何贴近且球速不快的球员
+    const cand = ball.passTo && dist2(ball.passTo, ball) < 34*34 ? ball.passTo
+      : all.find(p => dist2(p, ball) < (p.r + ball.r + 3) ** 2 && Math.hypot(ball.vx, ball.vy) < 330);
+    if (cand) { ball.owner = cand; ball.passTo = null; ball.vx = 0; ball.vy = 0; }
   }
-  // 射门
-  if (keys[' ']) {
-    const now = performance.now();
-    const d = dist(controlled.x, controlled.y, ball.x, ball.y);
-    if (d < controlled.r + ball.r + 14 && now - lastKick > 350) {
-      lastKick = now;
-      const gx = FIELD.x + FIELD.w, gy = CY;   // 蓝队攻右侧球门
-      let dx = gx - ball.x, dy = gy - ball.y;
-      // 按上下键微调射门角度
-      if (keys['w'] || keys['arrowup']) dy -= 90;
-      if (keys['s'] || keys['arrowdown']) dy += 90;
-      const n = Math.hypot(dx, dy);
-      ball.vx = dx / n * 620; ball.vy = dy / n * 620;
-      beep(300, 0.08);
-    }
-  }
+  stepParticles(dt);
+  pickActive();
+  syncBoard();
+}
+let lastScorer = 0;
+function stepParticles(dt) {
+  for (const pt of particles) { pt.x += pt.vx*dt; pt.y += pt.vy*dt; pt.vy += 520*dt; pt.life -= dt; }
+  particles = particles.filter(p => p.life > 0);
 }
 
-// ---- AI ----
-function updateAI(dt) {
-  const ballSpeed = Math.hypot(ball.vx, ball.vy);
-  // 红队：离球最近的外场追球，其余回位；靠近对方球门时射门
-  let chaser = null, best = 1e9;
-  for (const p of red) {
-    if (p.role === 'gk') continue;
-    const d = dist(p.x, p.y, ball.x, ball.y);
-    if (d < best) { best = d; chaser = p; }
-  }
-  for (const p of red) {
-    p.kickCd -= dt;
-    if (p.role === 'gk') {
-      const tx = FIELD.x + FIELD.w - 30;
-      const ty = clamp(ball.y, CY - 70, CY + 70);
-      moveToward(p, tx, ty, p.speed, dt);
-      continue;
-    }
-    if (p === chaser) {
-      moveToward(p, ball.x, ball.y, p.speed, dt);
-      // 进入蓝队禁区附近就射门
-      if (best < 30 && p.x < FIELD.x + 320 && p.kickCd <= 0) {
-        p.kickCd = 1.2;
-        const dx = FIELD.x - ball.x, dy = CY - ball.y + (Math.random() * 80 - 40);
-        const n = Math.hypot(dx, dy);
-        ball.vx = dx / n * 560; ball.vy = dy / n * 560;
-      }
-    } else {
-      // 回防落位，整体向球一侧倾斜
-      const tx = p.hx + clamp((ball.x - (FIELD.x + FIELD.w / 2)) * 0.12, -60, 60);
-      const ty = p.hy + clamp((ball.y - CY) * 0.15, -50, 50);
-      moveToward(p, tx, ty, p.speed * 0.8, dt);
-    }
-  }
-  // 蓝队队友：支援跑位；靠近对方球门时射门
-  for (const p of blue) {
-    if (p === controlled) continue;
-    p.kickCd -= dt;
-    if (p.role === 'gk') {
-      moveToward(p, FIELD.x + 30, clamp(ball.y, CY - 70, CY + 70), p.speed, dt);
-      continue;
-    }
-    const d = dist(p.x, p.y, ball.x, ball.y);
-    if (d < 26 && p.x > FIELD.x + FIELD.w - 330 && p.kickCd <= 0) {
-      p.kickCd = 1.4;
-      const dx = FIELD.x + FIELD.w - ball.x, dy = CY - ball.y + (Math.random() * 70 - 35);
-      const n = Math.hypot(dx, dy);
-      ball.vx = dx / n * 580; ball.vy = dy / n * 580;
-    } else if (d < 120 && ballSpeed < 60) {
-      moveToward(p, ball.x, ball.y, p.speed * 0.9, dt);   // 就近接应
-    } else {
-      const tx = p.hx + clamp((ball.x - (FIELD.x + FIELD.w / 2)) * 0.10, -50, 50);
-      const ty = p.hy + clamp((ball.y - CY) * 0.12, -45, 45);
-      moveToward(p, tx, ty, p.speed * 0.75, dt);
-    }
-  }
-  // 自动切换控制球员：球自由时切到离球最近的蓝队外场
-  switchTimer -= dt;
-  if (switchTimer <= 0) {
-    switchTimer = 0.35;
-    const ballNear = controlled && dist(controlled.x, controlled.y, ball.x, ball.y) < 46;
-    if (!ballNear) {
-      let bestP = null, bd = 1e9;
-      for (const p of blue) {
-        if (p.role === 'gk') continue;
-        const d = dist(p.x, p.y, ball.x, ball.y);
-        if (d < bd) { bd = d; bestP = p; }
-      }
-      if (bestP) controlled = bestP;
-    }
+function drawPitch() {
+  // 草坪条纹
+  for (let i = 0; i < 12; i++) { ctx.fillStyle = i % 2 ? '#2f9443' : '#27853a'; ctx.fillRect(PITCH.x + PITCH.w*i/12, PITCH.y, PITCH.w/12 + 1, PITCH.h); }
+  ctx.fillStyle = '#1d6b30'; ctx.fillRect(0, 0, W, PITCH.y); ctx.fillRect(0, PITCH.y + PITCH.h, W, H);
+  ctx.fillRect(0, 0, PITCH.x, H); ctx.fillRect(PITCH.x + PITCH.w, 0, W, H);
+  ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = 2.5;
+  ctx.strokeRect(PITCH.x, PITCH.y, PITCH.w, PITCH.h);
+  ctx.beginPath(); ctx.moveTo(W/2, PITCH.y); ctx.lineTo(W/2, PITCH.y + PITCH.h); ctx.stroke();
+  ctx.beginPath(); ctx.arc(W/2, H/2, 66, 0, Math.PI*2); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(W/2, H/2, 3.5, 0, Math.PI*2); ctx.fill();
+  // 禁区 / 小禁区
+  for (const s of [0, 1]) {
+    const x0 = s === 0 ? PITCH.x : PITCH.x + PITCH.w;
+    const dir = s === 0 ? 1 : -1;
+    ctx.strokeRect(Math.min(x0, x0 + dir*118), H/2 - 118, 118, 236);
+    ctx.strokeRect(Math.min(x0, x0 + dir*52), H/2 - 62, 52, 124);
+    ctx.beginPath(); ctx.arc(x0 + dir*82, H/2, 3, 0, Math.PI*2); ctx.fill();
+    // 球门（带网）
+    ctx.fillStyle = '#dfe6ea';
+    ctx.fillRect(s === 0 ? PITCH.x - 30 : PITCH.x + PITCH.w, GOAL_TOP, 30, GOAL_W);
+    ctx.strokeStyle = 'rgba(90,110,120,.55)'; ctx.lineWidth = 1;
+    for (let gy = GOAL_TOP + 8; gy < GOAL_BOT; gy += 9) { ctx.beginPath(); ctx.moveTo(s === 0 ? PITCH.x - 30 : PITCH.x + PITCH.w, gy); ctx.lineTo(s === 0 ? PITCH.x : PITCH.x + PITCH.w + 30, gy); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = 2.5;
   }
 }
-
-// ---- 物理 ----
-function updateBall(dt) {
-  ball.x += ball.vx * dt; ball.y += ball.vy * dt;
-  const fr = Math.pow(0.35, dt);   // 草地摩擦
-  ball.vx *= fr; ball.vy *= fr;
-  if (Math.abs(ball.vx) < 4) ball.vx = 0;
-  if (Math.abs(ball.vy) < 4) ball.vy = 0;
-  // 上下边线反弹
-  if (ball.y < FIELD.y + ball.r) { ball.y = FIELD.y + ball.r; ball.vy = Math.abs(ball.vy) * 0.7; }
-  if (ball.y > FIELD.y + FIELD.h - ball.r) { ball.y = FIELD.y + FIELD.h - ball.r; ball.vy = -Math.abs(ball.vy) * 0.7; }
-  // 左右：球门开口内判进球，开口外反弹（仅在比赛中判进球，避免重复计分）
-  const inMouth = Math.abs(ball.y - CY) < GOAL_MOUTH / 2 - 4;
-  if (state === 'playing' && ball.x < FIELD.x + ball.r) {
-    if (inMouth && ball.x < FIELD.x - 6) { doGoal('red'); return; }
-    if (!inMouth) { ball.x = FIELD.x + ball.r; ball.vx = Math.abs(ball.vx) * 0.7; }
+function drawPlayer(p) {
+  if (p === active && mode !== 'menu') {
+    ctx.strokeStyle = '#ffd94d'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 6, 0, Math.PI*2); ctx.stroke();
+    ctx.fillStyle = '#ffd94d';
+    ctx.beginPath(); ctx.moveTo(p.x - 6, p.y - p.r - 17); ctx.lineTo(p.x + 6, p.y - p.r - 17); ctx.lineTo(p.x, p.y - p.r - 9); ctx.closePath(); ctx.fill();
   }
-  if (state === 'playing' && ball.x > FIELD.x + FIELD.w - ball.r) {
-    if (inMouth && ball.x > FIELD.x + FIELD.w + 6) { doGoal('blue'); return; }
-    if (!inMouth) { ball.x = FIELD.x + FIELD.w - ball.r; ball.vx = -Math.abs(ball.vx) * 0.7; }
-  }
-  // 球员碰球：推出 + 带球速度
-  for (const p of [...blue, ...red]) {
-    const d = dist(p.x, p.y, ball.x, ball.y);
-    const min = p.r + ball.r - 2;
-    if (d < min && d > 0.01) {
-      const nx = (ball.x - p.x) / d, ny = (ball.y - p.y) / d;
-      ball.x = p.x + nx * min; ball.y = p.y + ny * min;
-      const push = 60 + Math.hypot(p.vx, p.vy) * 0.45;
-      ball.vx += nx * push; ball.vy += ny * push;
-    }
-  }
-  // 球员之间轻微推开
-  const all = [...blue, ...red];
-  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
-    const a = all[i], b = all[j];
-    const d = dist(a.x, a.y, b.x, b.y), min = a.r + b.r - 2;
-    if (d < min && d > 0.01) {
-      const nx = (b.x - a.x) / d, ny = (b.y - a.y) / d, push = (min - d) / 2;
-      a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
-    }
-  }
+  ctx.fillStyle = p.team === 0 ? '#2470d8' : '#d8402f';
+  ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(String(p.num), p.x, p.y + 0.5);
 }
-
-function updatePlayers(dt) {
-  for (const p of [...blue, ...red]) {
-    p.x += p.vx * dt; p.y += p.vy * dt;
-    p.x = clamp(p.x, FIELD.x + p.r - 6, FIELD.x + FIELD.w - p.r + 6);
-    p.y = clamp(p.y, FIELD.y + p.r - 6, FIELD.y + FIELD.h - p.r + 6);
-  }
+function drawBall() {
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#222'; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.fillStyle = '#222';
+  for (const [dx, dy] of [[0,0],[-5,-4],[5,-4],[-5,4],[5,4]]) { ctx.beginPath(); ctx.arc(ball.x+dx, ball.y+dy, 1.8, 0, Math.PI*2); ctx.fill(); }
 }
-
-// ---- 主循环 ----
-let last = performance.now();
-function loop(now) {
-  const dt = Math.min((now - last) / 1000, 0.033);
-  last = now;
-  if (state === 'playing') {
-    clock -= dt;
-    if (clock <= 0) { clock = 0; endMatch(); }
-    updateControlled(dt);
-    updateAI(dt);
-    updatePlayers(dt);
-    updateBall(dt);
-  } else if (state === 'goal') {
-    goalTimer -= dt;
-    updatePlayers(dt);
-    updateBall(dt);
-    if (goalTimer <= 0) {
-      resetPositions(score.blue + score.red > 0 ? (goalText.includes('蓝队') ? 'red' : 'blue') : 'blue');
-      state = 'playing';
-    }
-  }
-  draw();
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  drawPitch();
+  for (const p of all) drawPlayer(p);
+  drawBall();
+  for (const pt of particles) { ctx.globalAlpha = Math.max(0, Math.min(1, pt.life)); ctx.fillStyle = pt.c; ctx.fillRect(pt.x, pt.y, pt.s, pt.s); }
+  ctx.globalAlpha = 1;
+}
+function loop(ts) {
+  const dt = Math.min(0.033, lastTs ? (ts - lastTs) / 1000 : 0.016);
+  lastTs = ts;
+  step(dt); draw();
   requestAnimationFrame(loop);
 }
 
-// ---- 绘制 ----
-function drawField() {
-  // 草皮条纹
-  const stripes = 10, sw = FIELD.w / stripes;
-  for (let i = 0; i < stripes; i++) {
-    ctx.fillStyle = i % 2 ? '#2f8f3e' : '#35a047';
-    ctx.fillRect(FIELD.x + i * sw, FIELD.y, sw, FIELD.h);
-  }
-  ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3;
-  ctx.strokeRect(FIELD.x, FIELD.y, FIELD.w, FIELD.h);
-  // 中线 + 中圈
-  ctx.beginPath(); ctx.moveTo(FIELD.x + FIELD.w / 2, FIELD.y); ctx.lineTo(FIELD.x + FIELD.w / 2, FIELD.y + FIELD.h); ctx.stroke();
-  ctx.beginPath(); ctx.arc(FIELD.x + FIELD.w / 2, CY, 62, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = '#fff';
-  ctx.beginPath(); ctx.arc(FIELD.x + FIELD.w / 2, CY, 4, 0, Math.PI * 2); ctx.fill();
-  // 禁区
-  ctx.strokeRect(FIELD.x, CY - 130, 130, 260);
-  ctx.strokeRect(FIELD.x + FIELD.w - 130, CY - 130, 130, 260);
-  ctx.strokeRect(FIELD.x, CY - 70, 52, 140);
-  ctx.strokeRect(FIELD.x + FIELD.w - 52, CY - 70, 52, 140);
-  // 点球点
-  ctx.beginPath(); ctx.arc(FIELD.x + 92, CY, 4, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(FIELD.x + FIELD.w - 92, CY, 4, 0, Math.PI * 2); ctx.fill();
-  // 角球弧
-  for (const [cx, cy, a0] of [
-    [FIELD.x, FIELD.y, 0], [FIELD.x + FIELD.w, FIELD.y, Math.PI / 2],
-    [FIELD.x, FIELD.y + FIELD.h, -Math.PI / 2], [FIELD.x + FIELD.w, FIELD.y + FIELD.h, Math.PI]]) {
-    ctx.beginPath(); ctx.arc(cx, cy, 18, a0, a0 + Math.PI / 2); ctx.stroke();
-  }
-  // 球门（左右）
-  for (const side of [-1, 1]) {
-    const gx = side < 0 ? FIELD.x - GOAL_DEPTH : FIELD.x + FIELD.w;
-    ctx.fillStyle = 'rgba(255,255,255,.18)';
-    ctx.fillRect(gx, CY - GOAL_MOUTH / 2, GOAL_DEPTH, GOAL_MOUTH);
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 4;
-    ctx.strokeRect(gx, CY - GOAL_MOUTH / 2, GOAL_DEPTH, GOAL_MOUTH);
-    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1;
-    for (let i = 1; i < 5; i++) {
-      ctx.beginPath(); ctx.moveTo(gx + GOAL_DEPTH * i / 5, CY - GOAL_MOUTH / 2); ctx.lineTo(gx + GOAL_DEPTH * i / 5, CY + GOAL_MOUTH / 2); ctx.stroke();
-    }
-    for (let i = 1; i < 6; i++) {
-      ctx.beginPath(); ctx.moveTo(gx, CY - GOAL_MOUTH / 2 + GOAL_MOUTH * i / 6); ctx.lineTo(gx + GOAL_DEPTH, CY - GOAL_MOUTH / 2 + GOAL_MOUTH * i / 6); ctx.stroke();
-    }
-  }
-}
-
-function drawPlayer(p) {
-  // 影子
-  ctx.fillStyle = 'rgba(0,0,0,.25)';
-  ctx.beginPath(); ctx.ellipse(p.x + 3, p.y + p.r - 2, p.r * 0.9, p.r * 0.35, 0, 0, Math.PI * 2); ctx.fill();
-  // 身体
-  ctx.fillStyle = p.color;
-  ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
-  ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff';
-  ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.stroke();
-  // 号码
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(p.num, p.x, p.y + 0.5);
-  // 玩家控制标记
-  if (p === controlled && state === 'playing') {
-    ctx.strokeStyle = '#ffd60a'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 5, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = '#ffd60a';
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y - p.r - 16); ctx.lineTo(p.x - 7, p.y - p.r - 26); ctx.lineTo(p.x + 7, p.y - p.r - 26);
-    ctx.closePath(); ctx.fill();
-  }
-}
-
-function drawBall() {
-  ctx.fillStyle = 'rgba(0,0,0,.3)';
-  ctx.beginPath(); ctx.ellipse(ball.x + 3, ball.y + 6, 9, 4, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#fff';
-  ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2); ctx.fill();
-  ctx.lineWidth = 1.5; ctx.strokeStyle = '#222';
-  ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = '#222';
-  ctx.beginPath(); ctx.arc(ball.x, ball.y, 3, 0, Math.PI * 2); ctx.fill();
-}
-
-function fmtClock(s) {
-  s = Math.max(0, Math.ceil(s));
-  return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
-}
-
-function draw() {
-  ctx.clearRect(0, 0, cv.width, cv.height);
-  // 背景
-  ctx.fillStyle = '#123524';
-  ctx.fillRect(0, 0, cv.width, cv.height);
-  // 记分牌
-  ctx.fillStyle = '#0b1f13';
-  ctx.fillRect(0, 0, cv.width, 78);
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#2f81f7'; ctx.font = 'bold 26px sans-serif';
-  ctx.fillText('蓝队', 150, 40);
-  ctx.fillStyle = '#f85149';
-  ctx.fillText('红队', 850, 40);
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 34px sans-serif';
-  ctx.fillText(score.blue + '  :  ' + score.red, 500, 38);
-  ctx.fillStyle = '#ffd60a'; ctx.font = 'bold 22px monospace';
-  ctx.fillText('⏱ ' + fmtClock(clock), 500, 66);
-  ctx.fillStyle = '#9db8a4'; ctx.font = '13px sans-serif';
-  ctx.fillText(state === 'playing' ? '比赛中' : state === 'paused' ? '已暂停' : state === 'ended' ? '终场' : state === 'goal' ? '进球！' : '等待开球', 500, 18);
-  ctx.fillStyle = '#9db8a4'; ctx.font = '13px sans-serif';
-  ctx.textAlign = 'left'; ctx.fillText('你控制：蓝队（黄圈球员）', 40, 66);
-  ctx.textAlign = 'right'; ctx.fillText('时长 2:00 · 先开球：蓝队', 960, 66);
-
-  drawField();
-  for (const p of [...blue, ...red]) drawPlayer(p);
-  drawBall();
-
-  // 遮罩
-  if (state === 'menu') {
-    ctx.fillStyle = 'rgba(0,0,0,.62)'; ctx.fillRect(0, 0, cv.width, cv.height);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 46px sans-serif';
-    ctx.fillText('⚽ 绿茵对决', 500, 260);
-    ctx.font = '20px sans-serif'; ctx.fillStyle = '#cfe8d4';
-    ctx.fillText('蓝队（你） vs 红队（AI）· 5v5 · 比赛 2 分钟', 500, 312);
-    ctx.fillText('WASD / 方向键移动 · 空格射门 · 时间到即终场', 500, 348);
-    ctx.fillStyle = '#ffd60a'; ctx.font = 'bold 22px sans-serif';
-    ctx.fillText('按 Enter 或点下方「开始比赛」开球', 500, 410);
-  } else if (state === 'goal') {
-    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(0, 0, cv.width, cv.height);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffd60a'; ctx.font = 'bold 58px sans-serif';
-    ctx.fillText(goalText, 500, 330);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 30px sans-serif';
-    ctx.fillText('蓝队 ' + score.blue + ' : ' + score.red + ' 红队', 500, 385);
-  } else if (state === 'paused') {
-    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, 0, cv.width, cv.height);
-    ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = 'bold 44px sans-serif';
-    ctx.fillText('⏸ 已暂停', 500, 330);
-    ctx.font = '18px sans-serif'; ctx.fillStyle = '#cfe8d4';
-    ctx.fillText('按 P 继续', 500, 375);
-  } else if (state === 'ended') {
-    ctx.fillStyle = 'rgba(0,0,0,.68)'; ctx.fillRect(0, 0, cv.width, cv.height);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffd60a'; ctx.font = 'bold 46px sans-serif';
-    ctx.fillText('⏱ 全场比赛结束', 500, 280);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 34px sans-serif';
-    ctx.fillText('蓝队 ' + score.blue + ' : ' + score.red + ' 红队', 500, 340);
-    ctx.font = '24px sans-serif'; ctx.fillStyle = '#7ee787';
-    const res = score.blue > score.red ? '🎉 蓝队获胜！' : score.blue < score.red ? '红队获胜，再接再厉！' : '🤝 平局！势均力敌';
-    ctx.fillText(res, 500, 390);
-    ctx.font = '18px sans-serif'; ctx.fillStyle = '#cfe8d4';
-    ctx.fillText('按 R 或点「重新开始」再来一局', 500, 440);
-  }
-}
-
-document.getElementById('btnStart').addEventListener('click', () => {
-  if (state === 'menu' || state === 'ended') startMatch();
+document.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
+  if (k === 'enter' && (mode === 'menu' || mode === 'full')) startMatch();
+  else if (k === ' ') { if (mode === 'play') shoot(active); }
+  else if (k === 'j') { if (mode === 'play') passBall(active); }
+  else if (k === 'p') togglePause();
+  else if (k === 'r') startMatch();
 });
-document.getElementById('btnPause').addEventListener('click', togglePause);
-document.getElementById('btnRestart').addEventListener('click', startMatch);
+document.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+$('startBtn').addEventListener('click', startMatch);
+$('againBtn').addEventListener('click', startMatch);
+$('resumeBtn').addEventListener('click', togglePause);
+$('btnStart').addEventListener('click', startMatch);
+$('btnRestart').addEventListener('click', startMatch);
+$('btnPause').addEventListener('click', togglePause);
+$('btnShoot').addEventListener('click', () => { if (mode === 'play') shoot(active); });
+$('btnPass').addEventListener('click', () => { if (mode === 'play') passBall(active); });
+for (const b of document.querySelectorAll('[data-dir]')) {
+  b.addEventListener('pointerdown', () => { heldDir = b.dataset.dir; });
+  b.addEventListener('pointerup', () => { heldDir = null; });
+  b.addEventListener('pointerleave', () => { if (heldDir === b.dataset.dir) heldDir = null; });
+}
 
-// 初始摆位（菜单背景）
-resetPositions('blue');
-// 供自动化验证用的测试钩子（不影响正常游玩）
+/* 自动化实测接口（不影响游玩） */
 window.__soccer = {
-  state: () => state,
-  score: () => ({ ...score }),
-  clock: () => clock,
-  goal: (team) => { if (state === 'playing') doGoal(team); },
-  setClock: (s) => { clock = s; },
-  ball: () => ({ x: ball.x, y: ball.y })
+  get state() { return mode; },
+  get score() { return [scoreB, scoreR]; },
+  get timeLeft() { return timeLeft; },
+  get ball() { return { x: ball.x, y: ball.y, owner: ball.owner ? ball.owner.num + ':' + ball.owner.team : null }; },
+  get activePos() { return { x: active.x, y: active.y }; },
+  start: startMatch,
+  pause: togglePause,
+  shoot: () => shoot(active),
+  pass: () => passBall(active),
+  setTime: s => { timeLeft = s; },
+  giveBallToActive: () => { ball.owner = active; ball.vx = 0; ball.vy = 0; },
+  setBall: (x, y, vx, vy) => { ball.owner = null; ball.x = x; ball.y = y; ball.vx = vx || 0; ball.vy = vy || 0; },
 };
+
+resetPositions(0);
+syncBoard('等待开球');
 requestAnimationFrame(loop);
 </script>
 </body>
